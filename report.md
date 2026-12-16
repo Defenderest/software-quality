@@ -1,145 +1,151 @@
-# Лабораторна робота № 2
+# Лабораторна робота №7
 
-## Проєктування тестів. Checklist, Test Cases та Decision Table
+## Статичний аналіз коду та автоматизація перевірок якості за допомогою GitHub Actions
 
-**Виконав:** Пацера Ігор Євгенійович  
-**Група:** 6.1213-пі-2  
+**Виконав:** Пацера Ігор Євгенійович<br>
+**Група:** 6.1213-пі-2<br>
+**Дата:** 16.12.2026
 
 ## Мета роботи
 
-Навчитися визначати умови тестування на основі вимог, формувати checklist, описувати детальні позитивні та негативні test cases, застосовувати Decision Table для перевірки комбінацій облікових даних і фіксувати результати тестування.
+Опанувати основні прийоми статичного аналізу коду за допомогою ESLint, навчитися усувати порушення правил з урахуванням очікуваної поведінки програми, налаштувати автоматичні перевірки в GitHub Actions та проаналізувати їхні результати.
 
-## Тестовий об’єкт
+## Середовище тестування
 
-Вебзастосунок SauceDemo: https://www.saucedemo.com/
+| Параметр | Значення |
+| :--- | :--- |
+| ОС | Windows 11 |
+| Node.js | 24.22.3 (локально), 22 (у CI) |
+| npm | 11.19.1 |
+| ESLint | 10.17.0 |
+| Vitest | 5.0.3 |
+| Репозиторій | https://github.com/Defenderest/software-quality |
+| Гілка | `lb7` |
 
-## Тестове середовище
+## 1. Підготовка
 
-- Операційна система: Windows 11.
-- Браузер: Google Chrome.
-- Дата тестування: 07.09.2026.
+Створив гілку `lb7` і переніс у неї проєкт з ЛР №6. Встановив залежності командою `npm ci` і запустив старі локальні тести: **24 пройдено**.
 
-![alt text](image.png)
+![Рисунок 1 - Тести перед додаванням ESLint](screenshots/01-old-tests.png)
 
-## Test Basis
+Додав ESLint і пакети для конфігурації:
 
-| ID | Вимога | Очікувана поведінка |
-|---|---|---|
-| TB-01 | Обов’язковий Username | Якщо Username порожній, авторизація не виконується, відображається `Epic sadface: Username is required`. |
-| TB-02 | Обов’язковий Password | Якщо Username заповнений, а Password порожній, авторизація не виконується, відображається `Epic sadface: Password is required`. |
-| TB-03 | Валідні облікові дані | Допустимі usernames: `standard_user`, `locked_out_user`, `problem_user`, `performance_glitch_user`, `error_user`, `visual_user`. Пароль для них: `secret_sauce`. |
-| TB-04 | Успішний Login | За валідних облікових даних незаблокованого користувача виконується перехід до `/inventory.html`, сторінки Products. |
-| TB-05 | Заблокований користувач | Для `locked_out_user` авторизація відхиляється з повідомленням `Epic sadface: Sorry, this user has been locked out`. |
-| TB-06 | Невалідні credentials | Якщо Username або Password не відповідають допустимим даним, авторизація відхиляється з повідомленням `Epic sadface: Username and password do not match any user in this service`. |
+```powershell
+npm install -D eslint @eslint/js globals
+```
 
-## Test Conditions
+![Рисунок 2 - Версія ESLint](screenshots/02-eslint-version.png)
 
-На етапі Test Analysis визначено такі умови тестування:
+Створив [`eslint.config.js`](eslint.config.js):
 
-1. **TCND-01** - успішна авторизація валідного незаблокованого користувача.
-2. **TCND-02** - авторизація з неправильним Username.
-3. **TCND-03** - авторизація з неправильним Password.
-4. **TCND-04** - авторизація з порожнім Username.
-5. **TCND-05** - авторизація з порожнім Password.
-6. **TCND-06** - авторизація заблокованого користувача.
+| Параметр | Для чого |
+| :--- | :--- |
+| `files` | файли, які перевіряє ESLint (`src/**/*.js`) |
+| `plugins` / `extends` | рекомендований набір правил `@eslint/js` |
+| `languageOptions.globals` | глобальні об'єкти Node.js (`URL`, `fetch`) |
+| `rules` | правила `no-unused-vars` і `no-undef` з рівнем `error` |
 
-## Checklist
+Перевірив наявний код: порушень немає.
 
-- [x] **TCND-01:** успішна авторизація з валідними даними та перехід на Products.
-- [x] **TCND-02:** відмова в авторизації з неправильним Username.
-- [x] **TCND-03:** відмова в авторизації з неправильним Password.
-- [x] **TCND-04:** перевірка порожнього Username та повідомлення `Username is required`.
-- [x] **TCND-05:** перевірка порожнього Password та повідомлення `Password is required`.
-- [x] **TCND-06:** відмова в авторизації заблокованого користувача.
+![Рисунок 3 - ESLint на коді з попередніх лабораторних](screenshots/03-eslint-existing.png)
 
-## Test Cases
+## 2. Статичний аналіз
 
-### TC-LOGIN-01 - Успішна авторизація `standard_user`
+Очікувана поведінка нових функцій:
 
-| Поле | Значення |
-|---|---|
-| **ID** | TC-LOGIN-01 |
-| **Title** | Успішна авторизація `standard_user` |
-| **Type** | Positive |
-| **Test Condition** | TCND-01 |
-| **Preconditions** | Відкрита сторінка Login SauceDemo; користувач не авторизований. |
-| **Test Data** | Username: `standard_user`<br>Password: `secret_sauce` |
-| **Steps** | 1. У поле Username ввести `standard_user`.<br>2. У поле Password ввести `secret_sauce`.<br>3. Натиснути кнопку Login. |
-| **Expected Result** | Після введення валідних облікових даних і натискання Login користувач успішно авторизується та переходить на сторінку Products за адресою `/inventory.html`. |
-| **Actual Result** | Після введення `standard_user` і `secret_sauce` та натискання Login відкрилася сторінка Products; URL змінився на `https://www.saucedemo.com/inventory.html`. |
-| **Result** | **Pass** |
+| Функція | Очікувана поведінка | Приклад |
+| :--- | :--- | :--- |
+| `calculateOrderTotal(price, quantity)` | добуток ціни та кількості, без знижки | `100, 3 -> 300` |
+| `calculateOrderWithDelivery(total, shippingCost)` | сума замовлення та доставки | `300, 100 -> 400` |
 
-![alt text](image-1.png)
+Додав файл [`src/order-utils.js`](src/order-utils.js) з навмисними помилками і запустив `npx eslint src`: **3 errors**.
 
-### TC-LOGIN-02 - Авторизація з неправильним Password
+![Рисунок 4 - Три порушення](screenshots/04-eslint-errors.png)
 
-| Поле | Значення |
-|---|---|
-| **ID** | TC-LOGIN-02 |
-| **Title** | Відмова в авторизації з неправильним Password |
-| **Type** | Negative |
-| **Test Condition** | TCND-03 |
-| **Preconditions** | Відкрита сторінка Login SauceDemo; користувач не авторизований. |
-| **Test Data** | Username: `standard_user`<br>Password: `wrong_password` |
-| **Steps** | 1. У поле Username ввести `standard_user`.<br>2. У поле Password ввести `wrong_password`.<br>3. Натиснути кнопку Login. |
-| **Expected Result** | Авторизація відхиляється, перехід на Products не виконується, на сторінці Login відображається повідомлення `Epic sadface: Username and password do not match any user in this service`. |
-| **Actual Result** | Авторизація не виконана; сторінка Login залишилася відкритою, відображено повідомлення `Epic sadface: Username and password do not match any user in this service`. |
-| **Result** | **Pass** |
+| Правило | Проблема | Виправлення |
+| :--- | :--- | :--- |
+| `no-unused-vars` | змінна `temporaryDiscount` не використовується | видалив змінну, бо знижка не передбачена |
+| `no-unused-vars` | параметр `shippingCost` не використовується | використав `shippingCost` у виразі |
+| `no-undef` | змінна `deliveryCost` не оголошена | замінив `deliveryCost` на `shippingCost` |
 
-![alt text](image-2.png)
+Спочатку видалив `temporaryDiscount`, залишилося 2 порушення:
 
-### TC-LOGIN-03 - Авторизація заблокованого користувача
+![Рисунок 5 - Після першого виправлення](screenshots/05-eslint-two-errors.png)
 
-| Поле | Значення |
-|---|---|
-| **ID** | TC-LOGIN-03 |
-| **Title** | Відмова в авторизації заблокованого користувача |
-| **Type** | Negative |
-| **Test Condition** | TCND-06 |
-| **Preconditions** | Відкрита сторінка Login SauceDemo; користувач не авторизований. |
-| **Test Data** | Username: `locked_out_user`<br>Password: `secret_sauce` |
-| **Steps** | 1. У поле Username ввести `locked_out_user`.<br>2. У поле Password ввести `secret_sauce`.<br>3. Натиснути кнопку Login. |
-| **Expected Result** | Авторизація відхиляється, перехід на Products не виконується, на сторінці Login відображається повідомлення `Epic sadface: Sorry, this user has been locked out`. |
-| **Actual Result** | Авторизація не виконана; сторінка Login залишилася відкритою, відображено повідомлення `Epic sadface: Sorry, this user has been locked out`. |
-| **Result** | **Pass** |
+Потім виправив другу функцію, порушень не залишилося:
 
-![alt text](image-3.png)
+![Рисунок 6 - Після всіх виправлень](screenshots/06-eslint-clean.png)
 
-## Decision Table
+| Етап | Errors | Warnings |
+| :--- | ---: | ---: |
+| До виправлення | 3 | 0 |
+| Після виправлення | 0 | 0 |
 
-Decision Table Testing використано для перевірки комбінацій Username, Password і стану користувача.
+## 3. Unit-тести
 
-Дії:
+ESLint не перевіряє, чи правильно рахують функції, тому написав [`tests/order-utils.test.js`](tests/order-utils.test.js) з двома тестами.
 
-- **A1** - перейти до Products;
-- **A2** - показати повідомлення про заблокованого користувача;
-- **A3** - показати повідомлення про неправильні credentials.
+![Рисунок 7 - Тести нових функцій: 2 пройдено](screenshots/07-order-tests.png)
 
-| Умови та дії | R1 | R2 | R3 | R4 | R5 |
-|---|---:|---:|---:|---:|---:|
-| Username входить до списку допустимих? | T | T | F | T | F |
-| Password правильний? | T | T | T | F | F |
-| Користувач заблокований? | F | T | - | - | - |
-| **A1: Products** | X |  |  |  |  |
-| **A2: Locked message** |  | X |  |  |  |
-| **A3: Invalid credentials** |  |  | X | X | X |
+| Функція | Тестові дані | Очікувано | Отримано | Результат |
+| :--- | :--- | ---: | ---: | :--- |
+| `calculateOrderTotal` | `100, 3` | 300 | 300 | Пройдено |
+| `calculateOrderWithDelivery` | `300, 100` | 400 | 400 | Пройдено |
 
-### Опис правил
+## 4. Команди перевірок і GitHub Actions
 
-| Правило | Комбінація умов | Очікувана дія | Покриття test case |
-|---|---|---|---|
-| **R1** | Валідний Username + правильний Password + користувач не заблокований | Products | TC-LOGIN-01 |
-| **R2** | Валідний Username + правильний Password + користувач заблокований | Повідомлення про блокування | TC-LOGIN-03 |
-| **R3** | Невалідний Username + правильний Password | Повідомлення про неправильні credentials | ТС Немає |
-| **R4** | Валідний Username + неправильний Password | Повідомлення про неправильні credentials | TC-LOGIN-02 |
-| **R5** | Невалідний Username + неправильний Password | Повідомлення про неправильні credentials | TC Немає |
+Додав у [`package.json`](package.json) дві команди:
 
+| Команда | Що робить |
+| :--- | :--- |
+| `npm run lint` | перевіряє `src` з `--max-warnings 0` |
+| `npm run test:ci` | запускає локальні тести без Postman Echo та Playwright |
 
-## Результати виконання
+![Рисунок 8 - Обидві команди: порушень немає, 26 пройдено](screenshots/08-lint-and-tests.png)
 
-| Test Case | Type | Покрите правило | Expected / Actual | Result |
-|---|---|---|---|---|
-| TC-LOGIN-01 | Positive | R1 | Перехід на Products виконано | **Pass** |
-| TC-LOGIN-02 | Negative | R4 | Відображено повідомлення про неправильні credentials | **Pass** |
-| TC-LOGIN-03 | Negative | R2 | Відображено повідомлення про заблокованого користувача | **Pass** |
+У корені гілки створив [`.github/workflows/quality.yml`](.github/workflows/quality.yml). Workflow `Code Quality` запускається після push у `lb7` або `main` та для Pull Request у `main`. Кроки: отримання коду, Node.js 22 з кешем `npm`, `npm ci`, ESLint, тести.
 
+## 5. Експеримент Success -> Failure -> Success
+
+Навмисно додав у `calculateOrderTotal()` змінну `unusedValue`. Локально всі тести пройшли, а ESLint знайшов `no-unused-vars`: функція рахує правильно, але порушує правило.
+
+![Рисунок 9 - Тести проходять, ESLint повідомляє про порушення](screenshots/09-experiment-local.png)
+
+## Continuous Integration
+
+Workflow: `Code Quality`
+
+| Етап | Expected | Actual | Workflow Run (URL) |
+| :--- | :--- | :--- | :--- |
+| Початковий запуск | Success | Success | https://github.com/Defenderest/software-quality/actions/runs/49767410786 |
+| Контрольоване порушення | Failure | Failure | https://github.com/Defenderest/software-quality/actions/runs/49770442634 |
+| Після виправлення | Success | Success | https://github.com/Defenderest/software-quality/actions/runs/49770810805 |
+
+![Рисунок 10 - Початковий запуск Code Quality: Success, 26 тестів пройдено](screenshots/10-ci-initial-success.png)
+
+## Аналіз невдалого запуску
+
+- **Step, що завершився невдало:** `Run ESLint` (`npm run lint`)
+- **Правило ESLint:** `no-unused-vars`
+- **Причина порушення:** у `src/order-utils.js` (рядок 2, позиція 11) оголошено невикористовувану змінну `unusedValue` (`'unusedValue' is assigned a value but never used`), через що `eslint src --max-warnings 0` завершився з кодом виходу `1`.
+- **Чому наступний Step не виконався:** за замовчуванням у GitHub Actions після невдалого кроку наступні звичайні кроки пропускаються (`Skipped`). Статус `Skipped` на `Run Unit and Component Integration Tests` означає, що тести у цьому запуску не виконувалися, а не те, що вони впали.
+- **Спосіб виправлення:** видалив змінну `unusedValue` із `calculateOrderTotal()` у `src/order-utils.js`, перевірив локально `npm run lint` і `npm run test:ci` та запушив виправлення.
+
+![Рисунок 11 - Невдалий запуск на кроці Run ESLint і пропущений крок тестів](screenshots/11-ci-failure-eslint.png)
+
+Після виправлення наступний запуск завершився успішно; в історії Actions зафіксовано всі три етапи експерименту:
+
+![Рисунок 12 - Історія трьох запусків Code Quality: Success -> Failure -> Success](screenshots/12-ci-three-runs.png)
+
+## Pull Request
+
+- **Посилання:** https://github.com/Defenderest/software-quality/pull/4
+- **Результат Checks:** усі перевірки пройшли успішно (`Code Quality` `on: push` -> `quality`: **Success**; `Code Quality` `on: pull_request` -> `quality`: **Success**).
+
+![Рисунок 13 - Pull Request та успішні результати Checks](screenshots/13-pr-checks.png)
+
+## Висновок
+
+У межах лабораторної роботи налаштував статичний аналіз коду за допомогою ESLint (`@eslint/js`, правила `no-unused-vars` і `no-undef` з рівнем `error` та прапорцем `--max-warnings 0`) і виправив виявлені порушення в `src/order-utils.js` з урахуванням Test Basis. Написав два unit-тести у `tests/order-utils.test.js` для перевірки коректності обчислень, оскільки статичний аналіз контролює якість коду без виконання, а динамічні тести підтверджують правильність поведінки функцій.
+
+Налаштував автоматизований GitHub Actions Workflow `Code Quality` (`.github/workflows/quality.yml`) і перевірив його на експерименті `Success -> Failure -> Success`. Експеримент показав, що навіть коли всі unit-тести проходять, CI блокує збірку на етапі `Run ESLint` при появі порушення правила, а після виправлення автоматично підтверджує чистий лінтинг (0 errors, 0 warnings) та успішне проходження всіх 26 локальних тестів, включно з перевірками у Pull Request.
