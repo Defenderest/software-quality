@@ -1,0 +1,23 @@
+{
+  "name": "lb7",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest",
+    "test:e2e": "playwright test",
+    "lint": "eslint src --max-warnings 0",
+    "test:ci": "vitest run tests/shop-utils.test.js tests/order-utils.test.js tests/integration/cart-discount.integration.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "vitest": "^5.0.3"
+  }
+}
